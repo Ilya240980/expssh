@@ -9,6 +9,7 @@ import (
 	"io/fs"
 	"maps"
 	"os"
+	"path/filepath"
 	"slices"
 	"strings"
 
@@ -37,11 +38,19 @@ func setup(args []string, stdin io.Reader, stdout, stderr io.Writer) error {
 	addr := f.String("vault", "", "адрес Vault")
 	var hosts list
 	f.Var(&hosts, "host", "хосты через запятую: домен, IP, алиас, маска")
+	remove := f.Bool("remove", false, "удалить профиль")
 	if err := f.Parse(args); err != nil {
 		return err
 	}
 	if f.NArg() > 0 {
 		return fmt.Errorf("лишние аргументы: %v", f.Args())
+	}
+
+	if *remove {
+		if *role != "" || *loginAs != "" || *user != "" || *addr != "" || len(hosts) > 0 {
+			return errors.New("--remove сочетается только с --profile")
+		}
+		return removeProfile(*profile, stdout, stderr)
 	}
 
 	old, err := config.Load()
@@ -120,5 +129,42 @@ func setup(args []string, stdin io.Reader, stdout, stderr io.Writer) error {
 		return err
 	}
 	fmt.Fprintln(stdout, "Готово. Получить сертификат: expssh login")
+	return nil
+}
+
+func removeProfile(name string, stdout, stderr io.Writer) error {
+	if name == config.DefaultProfile {
+		return errors.New("профиль default не удаляется, укажите --profile")
+	}
+	old, err := config.Load()
+	if err != nil {
+		return err
+	}
+	if _, ok := old.Profiles[name]; !ok {
+		return fmt.Errorf("нет профиля %q", name)
+	}
+	next := old
+	next.Profiles = maps.Clone(old.Profiles)
+	delete(next.Profiles, name)
+
+	dir, err := sshDir()
+	if err != nil {
+		return err
+	}
+	err = sshconf.Install(dir, old, next)
+	if errors.Is(err, sshconf.ErrModified) {
+		fmt.Fprintf(stderr, "expssh: ~/.ssh/expssh.conf изменён вручную: удалите из него блок Match с \"--profile %s\"\n", name)
+	} else if err != nil {
+		return err
+	}
+	if err := config.Save(next); err != nil {
+		return err
+	}
+	for _, path := range []string{issue.CertPath(dir, name), filepath.Join(dir, "expssh_"+name+".failed")} {
+		if err := os.Remove(path); err != nil && !errors.Is(err, fs.ErrNotExist) {
+			return err
+		}
+	}
+	fmt.Fprintf(stdout, "Профиль %s удалён.\n", name)
 	return nil
 }

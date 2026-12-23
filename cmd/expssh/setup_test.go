@@ -66,3 +66,57 @@ func TestSetup(t *testing.T) {
 		t.Fatal("плохой хост принят")
 	}
 }
+
+func TestSetupRemoveProfile(t *testing.T) {
+	home := t.TempDir()
+	for _, v := range []string{"HOME", "USERPROFILE"} {
+		t.Setenv(v, home)
+	}
+	t.Setenv("XDG_CONFIG_HOME", home+"/cfg")
+	t.Setenv("APPDATA", home+"/cfg")
+	read := func() string { b, _ := os.ReadFile(home + "/.ssh/expssh.conf"); return string(b) }
+	add := func() {
+		if code, out := exec(t, "", "setup", "--profile", "service", "--role", "r-service", "--login-as", "svc", "--host", "db"); code != 0 {
+			t.Fatal(out)
+		}
+	}
+	if code, out := exec(t, "", "setup", "--vault", "https://vault.example.com", "--user", "ivanov", "--host", "web"); code != 0 {
+		t.Fatal(out)
+	}
+	add()
+	cert := home + "/.ssh/expssh_service-cert.pub"
+	os.WriteFile(cert, []byte("x"), 0o600)
+
+	for _, args := range [][]string{
+		{"setup", "--remove"},                                        // default не удаляется
+		{"setup", "--profile", "nope", "--remove"},                   // такого нет
+		{"setup", "--profile", "service", "--remove", "--host", "x"}, // непонятно, чего хотят
+	} {
+		if code, out := exec(t, "", args...); code == 0 {
+			t.Fatal(args, out)
+		}
+	}
+
+	if code, out := exec(t, "", "setup", "--profile", "service", "--remove"); code != 0 {
+		t.Fatal(out)
+	}
+	c, err := config.Load()
+	if _, ok := c.Profiles["service"]; ok || err != nil {
+		t.Fatal(c, err)
+	}
+	if strings.Contains(read(), "service") || !strings.Contains(read(), "Match originalhost web ") {
+		t.Fatal(read())
+	}
+	if _, err := os.Stat(cert); !os.IsNotExist(err) {
+		t.Fatal("сертификат остался")
+	}
+
+	// файл правили руками: профиль убираем, про блок говорим
+	add()
+	os.WriteFile(home+"/.ssh/expssh.conf", []byte("# моё\n"), 0o600)
+	code, out := exec(t, "", "setup", "--profile", "service", "--remove")
+	c, _ = config.Load()
+	if _, ok := c.Profiles["service"]; code != 0 || ok || read() != "# моё\n" || !strings.Contains(out, "удалите из него блок") || !strings.Contains(out, "--profile service") {
+		t.Fatal(code, out)
+	}
+}
