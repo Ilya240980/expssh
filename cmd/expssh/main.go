@@ -26,7 +26,7 @@ const usage = `expssh — вход по SSH через сертификаты Va
 
   expssh setup [--user логин] [--host список]   настроить
   expssh setup --profile имя --role роль --login-as учётка [--host список]
-  expssh setup --profile имя --remove           удалить профиль
+  expssh setup --profile имя --remove           удалить профиль (и default тоже)
   expssh login                                  получить сертификаты всех профилей
   expssh ensure [--profile имя]                 то же для одного профиля, если истёк
   expssh status                                 кому и до какого времени выданы

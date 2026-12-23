@@ -72,6 +72,7 @@ type env struct {
 func setup(t *testing.T, password string, perr error) env {
 	cfg := config.Default()
 	cfg.User = "ivanov"
+	cfg.Profiles["default"] = config.Profile{Role: config.DefaultRole}
 	cfg.Profiles["service"] = config.Profile{Role: "ssh-service", LoginAs: "svc"}
 	f := &fake{ttl: 8 * time.Hour, forbidden: map[string]bool{}}
 	n := new(int)

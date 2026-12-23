@@ -47,6 +47,11 @@ func setup(args []string, stdin io.Reader, stdout, stderr io.Writer) error {
 	}
 
 	if *remove {
+		explicit := false
+		f.Visit(func(fl *flag.Flag) { explicit = explicit || fl.Name == "profile" })
+		if !explicit {
+			return errors.New("укажите, какой профиль удалить: --profile имя")
+		}
 		if *role != "" || *loginAs != "" || *user != "" || *addr != "" || len(hosts) > 0 {
 			return errors.New("--remove сочетается только с --profile")
 		}
@@ -80,7 +85,9 @@ func setup(args []string, stdin io.Reader, stdout, stderr io.Writer) error {
 	}
 
 	p, exists := next.Profiles[*profile]
-	if !exists && (*role == "" || *loginAs == "") {
+	if !exists && *profile == config.DefaultProfile {
+		p.Role = config.DefaultRole
+	} else if !exists && (*role == "" || *loginAs == "") {
 		return fmt.Errorf("новому профилю %q нужны --role и --login-as", *profile)
 	}
 	if *role != "" {
@@ -133,9 +140,6 @@ func setup(args []string, stdin io.Reader, stdout, stderr io.Writer) error {
 }
 
 func removeProfile(name string, stdout, stderr io.Writer) error {
-	if name == config.DefaultProfile {
-		return errors.New("профиль default не удаляется, укажите --profile")
-	}
 	old, err := config.Load()
 	if err != nil {
 		return err

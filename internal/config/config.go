@@ -16,8 +16,11 @@ import (
 	"github.com/BurntSushi/toml"
 )
 
-// DefaultProfile — вход под своим логином.
+// DefaultProfile — вход под своим логином; создаётся setup без --profile.
 const DefaultProfile = "default"
+
+// DefaultRole — роль Vault для профиля default, если не задана другая.
+const DefaultRole = "ssh-users"
 
 // Profile — роль Vault, имя входа на сервере и хосты.
 type Profile struct {
@@ -49,7 +52,7 @@ func Default() Config {
 	return Config{
 		LDAPMount: "ldap",
 		SSHMount:  "ssh",
-		Profiles:  map[string]Profile{DefaultProfile: {Role: "ssh-users"}},
+		Profiles:  map[string]Profile{},
 	}
 }
 
@@ -117,6 +120,9 @@ func Load() (Config, error) {
 			return Config{}, ErrNotSetUp
 		}
 		return Config{}, fmt.Errorf("%s: %w", p, err)
+	}
+	if c.Profiles == nil {
+		c.Profiles = map[string]Profile{}
 	}
 	return c, c.Validate()
 }

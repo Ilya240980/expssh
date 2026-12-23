@@ -10,9 +10,8 @@ func TestDefaults(t *testing.T) {
 	if c.VaultAddr != "" || c.LDAPMount != "ldap" || c.SSHMount != "ssh" {
 		t.Fatalf("%+v", c)
 	}
-	p := c.Profiles["default"]
-	if p.Role != "ssh-users" || len(p.Hosts) != 0 || p.LoginAs != "" {
-		t.Fatalf("%+v", p)
+	if c.Profiles == nil || len(c.Profiles) != 0 || DefaultRole != "ssh-users" {
+		t.Fatalf("%+v", c)
 	}
 }
 

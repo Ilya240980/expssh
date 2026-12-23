@@ -55,9 +55,10 @@ func Render(c config.Config) []byte {
 			n++
 		}
 	}
-	if n == 0 {
+	if n == 0 && len(c.Profiles) > 0 {
+		name := slices.Sorted(maps.Keys(c.Profiles))[0]
 		b.WriteString("\n# Впишите свои хосты и уберите #:\n")
-		block(&b, "# ", "*.example.com,10.0.0.*", config.DefaultProfile, c.LoginName(config.DefaultProfile))
+		block(&b, "# ", "*.example.com,10.0.0.*", name, c.LoginName(name))
 	}
 	return b.Bytes()
 }

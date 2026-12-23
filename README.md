@@ -45,6 +45,8 @@ expssh setup --profile service --role ssh-service --login-as <учётка> --ho
 
 `--vault` задаётся один раз, роль по умолчанию — `ssh-users`.
 
+Профиль `default` (вход под своим логином) создаёт `setup` без `--profile`.
+
 Удалить профиль: `expssh setup --profile service --remove` (блок, сертификат, настройки).
 
 ## Команды

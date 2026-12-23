@@ -57,6 +57,9 @@ func (e errLogin) Unwrap() error { return e.error }
 
 // Login выпускает сертификаты всех профилей с одним паролем.
 func (i *Issuer) Login(ctx context.Context) error {
+	if len(i.Cfg.Profiles) == 0 {
+		return errors.New("нет профилей, выполните expssh setup")
+	}
 	unlock, err := i.lock(ctx)
 	if err != nil {
 		return err

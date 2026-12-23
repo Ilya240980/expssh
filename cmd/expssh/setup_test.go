@@ -2,7 +2,9 @@ package main
 
 import (
 	"bytes"
+	"maps"
 	"os"
+	"slices"
 	"strings"
 	"testing"
 
@@ -118,5 +120,48 @@ func TestSetupRemoveProfile(t *testing.T) {
 	c, _ = config.Load()
 	if _, ok := c.Profiles["service"]; code != 0 || ok || read() != "# моё\n" || !strings.Contains(out, "удалите из него блок") || !strings.Contains(out, "--profile service") {
 		t.Fatal(code, out)
+	}
+}
+
+func TestSetupNoImplicitDefault(t *testing.T) {
+	home := t.TempDir()
+	for _, v := range []string{"HOME", "USERPROFILE"} {
+		t.Setenv(v, home)
+	}
+	t.Setenv("XDG_CONFIG_HOME", home+"/cfg")
+	t.Setenv("APPDATA", home+"/cfg")
+	profiles := func() string {
+		c, err := config.Load()
+		if err != nil {
+			t.Fatal(err)
+		}
+		return strings.Join(slices.Sorted(maps.Keys(c.Profiles)), ",")
+	}
+	run := func(args ...string) {
+		if code, out := exec(t, "", args...); code != 0 {
+			t.Fatal(args, out)
+		}
+	}
+	// профиль указан явно — default не появляется
+	run("setup", "--profile", "vps", "--role", "r", "--login-as", "expadmin", "--vault", "https://vault.example.com", "--user", "ivanov", "--host", "vps*.example.com")
+	if profiles() != "vps" {
+		t.Fatal(profiles())
+	}
+	// не указан — создаётся
+	run("setup", "--host", "web")
+	if c, _ := config.Load(); profiles() != "default,vps" || c.Profiles["default"].Role != config.DefaultRole {
+		t.Fatal(profiles())
+	}
+	// и удаляется, но только по явному имени
+	if code, out := exec(t, "", "setup", "--remove"); code == 0 {
+		t.Fatal(out)
+	}
+	run("setup", "--profile", "default", "--remove")
+	if profiles() != "vps" {
+		t.Fatal(profiles())
+	}
+	run("setup", "--profile", "vps", "--remove")
+	if code, out := exec(t, "", "login"); code == 0 || !strings.Contains(out, "нет профилей") {
+		t.Fatal(out)
 	}
 }
