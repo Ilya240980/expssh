@@ -1,0 +1,68 @@
+# push и PR — тесты на трёх ОС и сборка пакетов (скачать из артефактов запуска);
+# тег vX.Y.Z — то же и релиз.
+name: ci
+on:
+  push:
+    branches: [main]
+    tags: ["v*.*.*"]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, macos-15, windows-2025]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with: { go-version-file: go.mod }
+      - run: go vet ./...
+      - run: go test ./...
+
+  packages:
+    needs: test
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with: { go-version-file: go.mod }
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq wixl
+      - run: go install github.com/goreleaser/nfpm/v2/cmd/nfpm@v2.49.2
+      - run: |
+          v=0.0.0
+          [[ $GITHUB_REF == refs/tags/v* ]] && v=${GITHUB_REF_NAME#v}
+          VERSION=$v packaging/build.sh
+      - uses: actions/upload-artifact@v4
+        with: { name: packages, path: dist/release/* }
+
+  macos-pkg:
+    needs: test
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with: { go-version-file: go.mod }
+      - run: |
+          v=0.0.0
+          [[ $GITHUB_REF == refs/tags/v* ]] && v=${GITHUB_REF_NAME#v}
+          for arch in amd64 arm64; do VERSION=$v ARCH=$arch packaging/macos/build.sh; done
+      - uses: actions/upload-artifact@v4
+        with: { name: pkg, path: dist/release/*.pkg }
+
+  release:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: [packages, macos-pkg]
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with: { path: out, merge-multiple: true }
+      - run: gh release create "$GITHUB_REF_NAME" out/* --repo "$GITHUB_REPOSITORY" --title "$GITHUB_REF_NAME"
+        env:
+          GH_TOKEN: ${{ github.token }}

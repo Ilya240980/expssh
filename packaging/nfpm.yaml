@@ -1,0 +1,14 @@
+name: expssh
+arch: ${ARCH}
+platform: linux
+version: ${VERSION}
+maintainer: expssh
+description: Вход по SSH через сертификаты Vault
+depends:
+  - ${SSHDEP}
+contents:
+  - src: dist/linux-${ARCH}/expssh
+    dst: /usr/bin/expssh
+    expand: true
+    file_info:
+      mode: 0755

@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Wix xmlns="http://schemas.microsoft.com/wix/2006/wi">
+  <Product Id="*" Name="expssh" Manufacturer="expssh" Language="1033" Version="$(var.Version)"
+           UpgradeCode="6f0c4f1e-6b7b-4c5e-9d3b-2a9e2f1c7a10">
+    <Package InstallerVersion="500" Compressed="yes" InstallScope="perMachine"/>
+    <MajorUpgrade DowngradeErrorMessage="Установлена более новая версия expssh."/>
+    <Media Id="1" Cabinet="expssh.cab" EmbedCab="yes"/>
+    <Directory Id="TARGETDIR" Name="SourceDir">
+      <Directory Id="ProgramFiles64Folder">
+        <Directory Id="INSTALLDIR" Name="expssh">
+          <Component Id="main" Guid="b3a1d0c2-5f4e-4a8b-9c1d-7e6f5a4b3c2d" Win64="yes">
+            <File Id="expsshexe" Name="expssh.exe" Source="$(var.Exe)" KeyPath="yes"/>
+            <Environment Id="path" Name="PATH" Value="[INSTALLDIR]" Action="set" Part="last" System="yes" Permanent="no"/>
+          </Component>
+        </Directory>
+      </Directory>
+    </Directory>
+    <Feature Id="all" Level="1">
+      <ComponentRef Id="main"/>
+    </Feature>
+  </Product>
+</Wix>
